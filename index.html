@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Encrypted Hospital Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a protocol bench. The parties stand side by side as columns and each query moves across them, left to right. */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --sunk: #eef1f5;
+  --ink: #142030;
+  --muted: #586779;
+  --line: #d9e0e8;
+  --accent: #257de0;
+  --pooled: #f47230;
+  --ok: #1d7f55;
+  --ok-bg: #e3f3ea;
+  --stop: #b8342a;
+  --stop-bg: #fbe7e5;
+  --cipher: #4d4f8f;
+  --cipher-bg: #ecedf8;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e141b; --surface: #161e28; --sunk: #111821; --ink: #e5ecf4; --muted: #93a2b4; --line: #263240;
+    --accent: #338ced; --pooled: #e76624; --ok: #4cc08b; --ok-bg: #12291f; --stop: #ec6a5f; --stop-bg: #2e1715;
+    --cipher: #aeb1f2; --cipher-bg: #1c2040; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e141b; --surface: #161e28; --sunk: #111821; --ink: #e5ecf4; --muted: #93a2b4; --line: #263240;
+  --accent: #338ced; --pooled: #e76624; --ok: #4cc08b; --ok-bg: #12291f; --stop: #ec6a5f; --stop-bg: #2e1715;
+  --cipher: #aeb1f2; --cipher-bg: #1c2040; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { text-wrap: balance; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.15; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+p { margin: 0; }
+.mono { font-family: var(--font-mono); }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* Header and tabs */
+.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { padding-block: 28px 0; display: grid; gap: 10px; }
+.eyebrow { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); max-width: 68ch; }
+.tabs { display: flex; gap: 4px; margin-top: 14px; overflow-x: auto; }
+.tabs a { color: var(--muted); text-decoration: none; padding: 10px 14px; border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap; }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs a .tag { font-family: var(--font-mono); color: var(--accent); margin-right: 6px; }
+
+main .wrap { padding-block: 24px 40px; display: grid; gap: 22px; }
+.view { display: grid; gap: 22px; }
+.view[hidden] { display: none; }
+
+/* Facts row */
+.facts { display: flex; flex-wrap: wrap; gap: 10px 28px; color: var(--muted); font-size: 0.9rem; }
+.facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Query picker */
+.picker { display: grid; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 0.88rem var(--font-mono); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.refuse[aria-pressed="true"] { background: var(--stop); border-color: var(--stop); }
+.chip .x { font-family: var(--font-body); font-size: 0.78rem; opacity: 0.8; margin-left: 4px; }
+.picker-label { font-size: 0.8rem; color: var(--muted); }
+
+/* Question bar */
+.question { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.question p { font-size: 1.1rem; font-weight: 500; }
+.question code { font-family: var(--font-mono); color: var(--muted); font-size: 0.9rem; }
+.ghost { font: 500 0.85rem var(--font-body); color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.ghost:hover { border-color: var(--accent); }
+
+/* Protocol steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 3px; transition: opacity 200ms, border-color 200ms; }
+.step .who { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.step .what { font-size: 0.9rem; font-weight: 500; }
+.step .note { font-size: 0.8rem; color: var(--muted); }
+.step[data-state="pending"] { opacity: 0.35; }
+.step[data-state="skip"] { opacity: 0.45; border-style: dashed; }
+.step[data-state="done"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.step[data-state="stop"] { border-color: var(--stop); background: var(--stop-bg); }
+
+/* Parties */
+.parties { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 14px; align-items: start; }
+.parties.b { grid-template-columns: 1.4fr 1fr; }
+.party { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.party header { display: grid; gap: 2px; }
+.party header p { font-size: 0.85rem; color: var(--muted); }
+.party h2 { font-size: 1.05rem; }
+.sees { display: grid; gap: 6px; font-size: 0.88rem; }
+.sees .row { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 6px; }
+.sees .row span:first-child { color: var(--muted); }
+.sees .row span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.cipher { font: 0.78rem/1.55 var(--font-mono); background: var(--cipher-bg); color: var(--cipher); border-radius: 8px; padding: 8px 10px; word-break: break-all; }
+.cipher .cap { display: block; font-family: var(--font-body); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.85; margin-bottom: 2px; }
+.cannot { font-size: 0.82rem; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; }
+
+.sites { display: grid; gap: 8px; }
+.site { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; display: grid; gap: 4px; }
+.site .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.site .name { font-weight: 600; }
+.site .meta { font-size: 0.8rem; color: var(--muted); }
+.site .saw { font-size: 0.8rem; color: var(--ink); }
+.pill { font-size: 0.74rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.stop { background: var(--stop-bg); color: var(--stop); }
+.pill.wait { background: var(--sunk); color: var(--muted); }
+.reason { font-size: 0.8rem; color: var(--stop); }
+
+.result { display: grid; gap: 10px; }
+.big { font-size: 2.4rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.big small { font-size: 0.95rem; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 6px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 0.88rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.refused { background: var(--stop-bg); color: var(--stop); border-radius: 8px; padding: 12px; font-size: 0.9rem; display: grid; gap: 4px; }
+.refused b { font-size: 1rem; }
+
+/* Why pool */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; }
+.panel .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 22px; align-items: center; }
+.panel p { color: var(--muted); max-width: 62ch; }
+.panel p b { color: var(--ink); }
+.chart { position: relative; min-width: 0; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+.chart .value { fill: var(--ink); font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .hit { fill: transparent; cursor: default; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 0.8rem; padding: 6px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+/* Scenario B */
+.census { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; font-size: 0.74rem; background: var(--sunk); }
+th:first-child, td:first-child { text-align: left; }
+tr:last-child td { border-bottom: none; }
+.weights td.secret { color: var(--pooled); font-weight: 600; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 4px; }
+.stat .v { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat .l { font-size: 0.82rem; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+
+footer { color: var(--muted); font-size: 0.8rem; border-top: 1px solid var(--line); }
+footer .wrap { padding-block: 16px 28px; display: grid; gap: 4px; }
+
+/* Step-through stage: one walkthrough per scenario, driven by Back, Play and Next */
+.tabrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.tabrow .tabs { margin-top: 0; }
+.present-btn { margin-bottom: 7px; flex: none; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; }
+.stage-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 24px; }
+.cap { display: grid; gap: 4px; flex: 1 1 420px; min-height: 4.6em; align-content: start; }
+.cap-title { font-size: 1.3rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
+.cap-detail { color: var(--muted); font-size: 1rem; max-width: 74ch; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.ctl { font: 500 0.9rem var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; min-height: 38px; cursor: pointer; }
+.ctl:hover:not(:disabled) { border-color: var(--accent); }
+.ctl:disabled { opacity: 0.4; cursor: default; }
+.ctl.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 5.6em; }
+.count { font-size: 0.85rem; color: var(--muted); min-width: 7.5em; text-align: center; }
+.hint { flex-basis: 100%; text-align: right; font-size: 0.76rem; color: var(--muted); }
+.canvas { overflow-x: auto; }
+.canvas svg { display: block; width: 100%; min-width: 680px; height: auto; }
+.steps li { display: grid; }
+button.step { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+button.step:hover { border-color: var(--accent); }
+button.step[aria-current="step"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); opacity: 1; }
+.locked { background: var(--cipher-bg); color: var(--cipher); border-radius: 8px; padding: 12px; font-size: 0.9rem; display: grid; gap: 4px; }
+.locked b { font-size: 1rem; }
+.stage svg text { font-family: var(--font-body); fill: var(--ink); }
+.stage .t-col { font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); }
+.stage .t-head { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--muted); }
+.stage .t-name { font-size: 19px; font-weight: 600; }
+.stage .t-meta { font-size: 13.5px; fill: var(--muted); }
+.stage .t-small { font-size: 12.5px; fill: var(--muted); }
+.stage .bad { fill: var(--stop); font-weight: 600; }
+.stage .box, .stage .card { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.stage .tray { fill: var(--sunk); transition: fill 300ms; }
+.stage .tray.enc { fill: var(--cipher-bg); }
+.stage .mono-t { font-family: var(--font-mono); font-size: 14px; }
+.stage .enc-text { fill: var(--cipher); }
+.stage .lane { fill: none; stroke: var(--line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stage .ico { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stage .tok rect { fill: var(--cipher-bg); stroke: var(--cipher); stroke-width: 1.5; }
+.stage .tok .stack { opacity: 0.55; }
+.stage .tok text { fill: var(--cipher); }
+.stage .tk1 { font-size: 13px; font-weight: 600; }
+.stage .tk2 { font-family: var(--font-mono); font-size: 11px; }
+.stage .tkm { font-family: var(--font-mono); font-size: 12px; }
+.stage .share circle { fill: var(--accent); }
+.stage .share text { fill: #fff; font-size: 12px; font-weight: 600; }
+.stage .slot, .stage .empty { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.stage .dot-ok { fill: var(--ok); }
+.stage .dot-stop { fill: var(--stop); }
+.stage .big-num { font-size: 42px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stage .big-num.bad { font-size: 34px; }
+.stage .tag { font-size: 13px; font-weight: 600; fill: var(--stop); }
+.stage .t-secret { font-size: 13px; font-weight: 600; fill: var(--pooled); }
+.stage .w-val { fill: var(--pooled); font-weight: 600; }
+.stage .model { fill: var(--sunk); stroke: var(--line); stroke-width: 1.5; transition: stroke 300ms; }
+.stage .model.hot { stroke: var(--pooled); stroke-width: 2.5; }
+.stage .bar-bg { fill: url(#b-hatch); stroke: var(--line); }
+.stage .bar-fill { fill: var(--accent); }
+.stage .hatch { stroke: var(--line); stroke-width: 2; }
+.stage .score { font-family: var(--font-mono); font-size: 15px; font-weight: 500; }
+.stage .pill-alert rect { fill: var(--stop-bg); }
+.stage .pill-alert text { fill: var(--stop); font-size: 11.5px; font-weight: 600; }
+.stage .pill-no rect { fill: var(--sunk); }
+.stage .pill-no text { fill: var(--muted); font-size: 11.5px; font-weight: 600; }
+
+/* Present: hide the detail and enlarge the walkthrough for a projector */
+html.present .top .eyebrow, html.present .top h1, html.present .top .lede, html.present .facts,
+html.present .parties, html.present .panel, html.present .two, html.present footer, html.present .hint { display: none; }
+html.present .wrap { max-width: 1600px; }
+html.present .top .wrap { padding-top: 8px; }
+html.present main .wrap { padding-block: 14px 20px; gap: 14px; }
+html.present .question p { font-size: 1.35rem; }
+html.present .cap-title { font-size: clamp(1.4rem, 2.3vw, 2.2rem); }
+html.present .cap-detail { font-size: clamp(1rem, 1.45vw, 1.35rem); max-width: 84ch; }
+html.present .canvas svg { height: min(58vh, 47vw); min-width: 0; }
+html.present .step .what { font-size: 1rem; }
+
+@media (hover: none) { .hint { display: none; } }
+@media (max-width: 900px) {
+  .parties, .parties.b, .two { grid-template-columns: 1fr; }
+  .panel .split { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .trio { grid-template-columns: 1fr; }
+  .big { font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step, .stage .tray, .stage .model { transition: none; }
+}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Homomorphic encryption for hospitals · synthetic data</p>
+    <h1>Encrypted Hospital Analytics</h1>
+    <p class="lede">Two jobs where hospitals cannot hand over plaintext. Each view shows one recorded run and what every party could see at each step.</p>
+    <div class="tabrow">
+      <nav class="tabs" aria-label="Scenarios">
+        <a href="#pooled" id="tab-pooled"><span class="tag">A</span>Five hospitals pool a study</a>
+        <a href="#scoring" id="tab-scoring"><span class="tag">B</span>A vendor scores patients</a>
+      </nav>
+      <button class="ghost present-btn" id="present" type="button" aria-pressed="false" title="Hide the detail panels and enlarge the walkthrough. Esc exits.">Present</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="view" id="view-pooled" aria-labelledby="tab-pooled">
+      <div class="facts" id="a-facts"></div>
+
+      <div class="picker">
+        <span class="picker-label">Pick a query the researcher asks</span>
+        <div class="chips" id="a-queries" role="group" aria-label="Queries"></div>
+        <div class="chips" id="a-refusals" role="group" aria-label="Queries a hospital refuses"></div>
+      </div>
+
+      <div class="question">
+        <p id="a-plain"></p>
+        <code id="a-code"></code>
+      </div>
+
+      <div class="stage" id="a-stage"></div>
+
+      <div class="parties">
+        <article class="party">
+          <header><h2>Hospitals</h2><p>Each holds its own rows and one share of the secret key.</p></header>
+          <div class="sites" id="a-sites"></div>
+        </article>
+        <article class="party">
+          <header><h2>Server</h2><p>Untrusted. Computes on ciphertext with public keys only.</p></header>
+          <div class="sees" id="a-server"></div>
+        </article>
+        <article class="party">
+          <header><h2>Researcher</h2><p>Asks the question and gets one pooled number, or nothing.</p></header>
+          <div class="result" id="a-result"></div>
+        </article>
+      </div>
+
+      <section class="panel" aria-labelledby="why-pool">
+        <div class="split">
+          <div style="display:grid;gap:10px">
+            <h2 id="why-pool">Why pool at all</h2>
+            <p id="why-text"></p>
+            <div class="legend"><span><i style="background:var(--accent)"></i>one hospital alone</span><span><i style="background:var(--pooled)"></i>all five, pooled under encryption</span></div>
+          </div>
+          <div class="chart" id="forest"></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="view" id="view-scoring" aria-labelledby="tab-scoring" hidden>
+      <div class="facts" id="b-facts"></div>
+
+      <div class="picker">
+        <span class="picker-label">Census size the hospital scores</span>
+        <div class="census chips" id="b-census" role="group" aria-label="Census size"></div>
+      </div>
+
+      <div class="stage" id="b-stage"></div>
+
+      <div class="parties b">
+        <article class="party">
+          <header><h2>Hospital</h2><p>Encrypts each patient's features, decrypts the scores. Never sees the weights.</p></header>
+          <div class="tablebox"><table id="b-patients"></table></div>
+          <p class="cannot" id="b-hospital-note"></p>
+        </article>
+        <article class="party">
+          <header><h2>Vendor</h2><p>Runs its secret model on ciphertext. Never sees a patient.</p></header>
+          <div class="sees" id="b-vendor"></div>
+          <div class="tablebox"><table class="weights" id="b-weights"></table></div>
+        </article>
+      </div>
+
+      <div class="two">
+        <section class="panel" aria-labelledby="alerts-h">
+          <h2 id="alerts-h">Do the alerts match?</h2>
+          <p id="alerts-text"></p>
+          <div class="trio" id="alerts"></div>
+        </section>
+        <section class="panel" aria-labelledby="extract-h">
+          <h2 id="extract-h">What the vendor's secrecy is worth</h2>
+          <p id="extract-text"></p>
+          <div class="tablebox"><table id="extract"></table></div>
+          <p class="cannot" id="extract-budget"></p>
+        </section>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap" id="foot"></div></footer>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.DEMO_DATA;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (v, d = 3) => (typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, Number.isInteger(v) ? 0 : d) }) : esc(v));
+  const sign = (v, d = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (!D) {
+    document.querySelector("main .wrap").innerHTML = '<p>Run <code class="mono">python -m demo.record</code> to create demo/data.js, then reload.</p>';
+    return;
+  }
+
+  /* ---------- Step-through stage, shared by both scenarios ---------- */
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const HEX = "0123456789abcdef";
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const pop = (t) => Math.max(0.01, t + 0.3 * Math.sin(Math.PI * t));
+  const at = (g, x, y, s = 1) => g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})` + (s === 1 ? "" : ` scale(${s.toFixed(3)})`));
+  const place = (x, y, inner, id) => `<g${id ? ` id="${id}"` : ""} transform="translate(${x} ${y})">${inner}</g>`;
+  const icon = {
+    lock: (color = "var(--cipher)", s = 1) => `<g class="lock" transform="scale(${s})" style="color:${color}"><path class="ico shackle" d="M-4 -1v-3a4 4 0 0 1 8 0v3"/><rect x="-6.5" y="-1" width="13" height="10" rx="2.5" fill="currentColor"/></g>`,
+    key: (color = "var(--accent)") => `<g style="color:${color}"><circle class="ico" cx="-5" cy="0" r="4.5"/><path class="ico" d="M-0.5 0h11M7 0v4M10.5 0v3"/></g>`,
+    check: `<path class="ico" style="color:#fff" stroke-width="2.6" d="M-5 0.5l3.4 3.4L5.5 -4"/>`,
+    cross: `<path class="ico" style="color:#fff" stroke-width="2.6" d="M-4 -4l8 8M4 -4l-8 8"/>`,
+  };
+  /* A ciphertext token centred on 0,0: a lock, one line of text, and an optional second line */
+  function tokBody(w, h, line1, line2, behind = "") {
+    const left = -w / 2;
+    return `<g class="tok">${behind}<rect x="${left}" y="${-h / 2}" width="${w}" height="${h}" rx="8"/>${place(left + 15, line2 ? -6 : -1, icon.lock())}` +
+      `<text class="${line2 ? "tk1" : "tkm"}" x="${left + 28}" y="${line2 ? -2 : 4.5}">${esc(line1)}</text>` +
+      (line2 ? `<text class="tk2" x="${left + 28}" y="13">${esc(line2)}</text>` : "") + `</g>`;
+  }
+  /* Plaintext turns into ciphertext left to right, with a band of random hex at the edge */
+  function scramble(a, b, t) {
+    const n = Math.max(a.length, b.length);
+    a = a.padEnd(n);
+    b = b.padEnd(n);
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const edge = (i / n) * 0.75;
+      out += t >= edge + 0.25 ? b[i] : t >= edge ? (b[i] === " " ? " " : HEX[(Math.random() * 16) | 0]) : a[i];
+    }
+    return out;
+  }
+  function fly(c, g, a, b, ms, bend = -40, s0 = 1, s1 = 1) {
+    g.style.opacity = "1";
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 + bend;
+    return c.tween(ms, (t) => at(g, (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * mx + t * t * b.x, (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * my + t * t * b.y, lerp(s0, s1, t)));
+  }
+  function along(c, g, d, ms) {
+    const p = c.add(`<path d="${d}" fill="none" stroke="none"/>`).querySelector("path");
+    if (!p) return Promise.resolve();
+    const length = p.getTotalLength();
+    g.style.opacity = "1";
+    return c.tween(ms, (t) => { const pt = p.getPointAtLength(length * t); at(g, pt.x, pt.y); });
+  }
+
+  const stages = [];
+  /* m: { W, H, label, steps(), caption(k), scene(k), transition(k, c), onLevel(k), dwell }. Level k means k steps shown. */
+  function Stage(root, m) {
+    root.innerHTML = `
+      <div class="stage-head">
+        <div class="cap" aria-live="polite"><p class="cap-title"></p><p class="cap-detail"></p></div>
+        <div class="controls">
+          <button type="button" class="ctl" data-act="back">Back</button>
+          <button type="button" class="ctl primary" data-act="play">Play</button>
+          <button type="button" class="ctl" data-act="next">Next</button>
+          <span class="count num"></span>
+          <span class="hint">Arrow keys and presentation clickers also step</span>
+        </div>
+      </div>
+      <div class="canvas"><svg viewBox="0 0 ${m.W} ${m.H}" role="img" aria-label="${esc(m.label)}"><g class="scene"></g><g class="fx"></g></svg></div>
+      <ol class="steps"></ol>`;
+    const pick = (sel) => root.querySelector(sel);
+    const scene = pick(".scene"), fx = pick(".fx"), list = pick(".steps");
+    const btn = { back: pick('[data-act="back"]'), play: pick('[data-act="play"]'), next: pick('[data-act="next"]') };
+    const total = () => m.steps().length;
+    let level = 0, target = null, playing = false, playId = 0;
+    let run = { dead: true, waits: [] };
+
+    function kill() {
+      run.dead = true;
+      run.waits.forEach(([id, done]) => { clearTimeout(id); done(); });
+      run.waits = [];
+      fx.innerHTML = "";
+      target = null;
+    }
+    function chrome(k) {
+      const n = total(), [title, detail] = m.caption(k);
+      pick(".cap-title").textContent = title;
+      pick(".cap-detail").textContent = detail;
+      pick(".count").textContent = k === 0 ? `Start, ${n} steps` : `Step ${k} of ${n}`;
+      btn.back.disabled = target === null && k === 0;
+      btn.next.disabled = target === null && k >= n;
+      btn.play.textContent = playing ? "Pause" : target === null && k >= n ? "Replay" : "Play";
+      list.innerHTML = m.steps().map((s, i) => `<li><button type="button" class="step" data-i="${i}" data-state="${i < k ? s.state : "pending"}"${i === k - 1 ? ' aria-current="step"' : ""}><span class="who">${esc(s.who)}</span><span class="what">${esc(s.what)}</span><span class="note">${esc(s.note)}</span></button></li>`).join("");
+    }
+    function draw(k) {
+      kill();
+      level = Math.max(0, Math.min(total(), k));
+      scene.innerHTML = m.scene(level);
+      chrome(level);
+      if (m.onLevel) m.onLevel(level);
+    }
+    function ctx(r) {
+      const dummy = () => document.createElementNS(SVGNS, "g");
+      return {
+        dead: () => r.dead,
+        get: (id) => (r.dead ? dummy() : root.querySelector("#" + id) || dummy()),
+        add: (markup) => { const g = dummy(); if (r.dead) return g; g.innerHTML = markup; fx.appendChild(g); return g; },
+        tween: (ms, fn) => new Promise((done) => {
+          if (r.dead) return done();
+          const t0 = performance.now();
+          const tick = (now) => {
+            if (r.dead) return done();
+            const t = Math.min(1, (now - t0) / ms);
+            fn(ease(t));
+            if (t < 1) requestAnimationFrame(tick); else done();
+          };
+          requestAnimationFrame(tick);
+        }),
+        wait: (ms) => new Promise((done) => { if (r.dead) return done(); r.waits.push([setTimeout(done, ms), done]); }),
+      };
+    }
+    async function advance() {
+      if (target !== null || level >= total()) return false;
+      const k = level + 1;
+      kill();
+      const r = (run = { dead: false, waits: [] });
+      target = k;
+      chrome(k);
+      if (!reduced) {
+        try { await m.transition(k, ctx(r)); } catch (err) { console.error(err); }
+      }
+      if (r.dead) return false;
+      draw(k);
+      return true;
+    }
+    async function play() {
+      const id = ++playId;
+      playing = true;
+      if (level >= total()) draw(0); else chrome(level);
+      if (level === 0) await sleep(1400);
+      while (id === playId && level < total()) {
+        if (!(await advance()) || id !== playId) break;
+        if (level < total()) await sleep(m.dwell || 1900);
+      }
+      if (id === playId) { playing = false; chrome(level); }
+    }
+    function stop() { playId += 1; playing = false; }
+
+    btn.next.addEventListener("click", () => { stop(); if (target !== null) draw(target); else if (level < total()) advance(); else chrome(level); });
+    btn.back.addEventListener("click", () => { stop(); draw(target !== null ? target - 1 : level - 1); });
+    btn.play.addEventListener("click", () => {
+      if (!playing) return play();
+      stop();
+      if (target !== null) draw(target); else chrome(level);
+    });
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest(".step");
+      if (!b) return;
+      stop();
+      const k = +b.dataset.i + 1;
+      if (target === null && k === level + 1) advance(); else draw(k);
+    });
+    const api = { root, draw, play, stop, total, next: () => btn.next.click(), back: () => btn.back.click() };
+    stages.push(api);
+    return api;
+  }
+  const activeStage = () => stages.find((s) => !s.root.closest(".view").hidden);
+  /* Starts a walkthrough from the top, or shows the end state when motion is reduced */
+  function replay(s) { s.stop(); if (reduced) s.draw(s.total()); else { s.draw(0); s.play(); } }
+
+  /* ---------- Routing ---------- */
+  function route() {
+    const scoring = location.hash === "#scoring";
+    $("view-pooled").hidden = scoring;
+    $("view-scoring").hidden = !scoring;
+    $("tab-pooled").setAttribute("aria-current", scoring ? "false" : "page");
+    $("tab-scoring").setAttribute("aria-current", scoring ? "page" : "false");
+    stages.forEach((s) => s.stop());
+  }
+  window.addEventListener("hashchange", route);
+  route();
+
+  /* ---------- Scenario A ---------- */
+  const A = D.scenario_a;
+  const patients = A.sites.reduce((t, s) => t + s.rows, 0);
+  const ceremony5 = (D.ceremony_by_hospitals.find((c) => c.hospitals === 5) || {}).ceremony_s;
+  $("a-facts").innerHTML = [
+    `<span><b>${A.sites.length}</b> hospitals</span>`,
+    `<span><b>${patients}</b> synthetic patients, ${A.sites.map((s) => s.rows).join(" / ")} per site</span>`,
+    `<span>Key ceremony <b>${fmt(ceremony5, 2)} s</b>, once</span>`,
+    `<span>Upload <b>${fmt(A.sites[0].upload_mb, 2)} MB</b> per hospital</span>`,
+    `<span>Group minimum <b>${A.sites[0].policy.min_group}</b> patients</span>`,
+  ].join("");
+
+  const all = A.queries.map((q) => ({ ...q, id: q.query })).concat(A.refusals);
+  let current = all[0];
+
+  function chip(q, refused) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (refused ? " refuse" : "");
+    b.innerHTML = refused ? `${esc(q.query)}<span class="x">${q.id === "allowlist" ? "Cedar's policy" : "group of 7"}</span>` : esc(q.query);
+    b.addEventListener("click", () => select(q, true));
+    q.button = b;
+    return b;
+  }
+  A.queries.forEach((q, i) => $("a-queries").appendChild(chip(all[i], false)));
+  A.refusals.forEach((q) => $("a-refusals").appendChild(chip(q, true)));
+
+  function stepsFor(q) {
+    const refused = !!q.refusal;
+    const twoRounds = q.two_rounds;
+    const countOnly = q.query.startsWith("COUNT");
+    const ranRoundOne = q.released_rounds.length > 0 && twoRounds;
+    const refusedBy = q.decisions.filter((d) => !d.released).map((d) => d.hospital);
+    const steps = [
+      { who: "Hospitals", what: "Encrypt rows under the joint key", note: `${A.columns.length} columns each, uploaded once`, state: "done" },
+      { who: "Server", what: "Computes on ciphertext", note: `${q.ciphertexts} encrypted sum${q.ciphertexts > 1 ? "s" : ""}, ${q.server_ms} ms`, state: "done" },
+    ];
+    if (twoRounds) {
+      steps.push({ who: "Hospitals", what: "Round 1: decrypt group counts", note: ranRoundOne ? `they see ${q.group_sizes_seen_by_hospitals.join(" and ")}` : "", state: "done" });
+    } else {
+      steps.push({ who: "Hospitals", what: "Round 1: group counts", note: "no subgroup in this query", state: "skip" });
+    }
+    steps.push({
+      who: "Each hospital",
+      what: "Checks its own policy",
+      note: refused ? (refusedBy.length === A.sites.length ? "all five refused" : `${refusedBy.join(", ")} refused`) : "all five agree",
+      state: refused ? "stop" : "done",
+    });
+    if (countOnly) {
+      steps.push({ who: "Hospitals", what: "Release value shares", note: "a count has no value sums", state: refused ? "pending" : "skip" });
+    } else {
+      steps.push({ who: "Hospitals", what: twoRounds ? "Round 2: release value shares" : "Release decryption shares", note: refused ? "never released" : "all five shares fused", state: refused ? "pending" : "done" });
+    }
+    steps.push({ who: "Researcher", what: refused ? "Gets no result" : "Gets the pooled result", note: refused ? "only the refusal" : q.decrypt_ms ? `joint decryption ${q.decrypt_ms} ms` : "", state: refused ? "stop" : "done" });
+    return steps;
+  }
+
+  function renderSites(q, k) {
+    const st = aState(q, k);
+    const saw = st.counts && q.group_sizes_seen_by_hospitals && q.group_sizes_seen_by_hospitals.length;
+    const policyFor = (site) => (q.policies && q.policies[site.name]) || site.policy;
+    $("a-sites").innerHTML = A.sites
+      .map((site) => {
+        const d = q.decisions.find((x) => x.hospital === site.name);
+        const p = policyFor(site);
+        const allowed = p.allowed.length >= 5 ? "all five statistics" : p.allowed.join(", ") + " only";
+        const pill = !st.checked ? `<span class="pill wait">Waiting</span>` : !d.released ? `<span class="pill stop">Refused</span>` : st.arrive ? `<span class="pill ok">Share released</span>` : `<span class="pill ok">Allows</span>`;
+        return `<div class="site">
+          <div class="head"><span class="name">${esc(site.name)}</span>${pill}</div>
+          <span class="meta">${site.rows} patients · allows ${esc(allowed)} · min cohort ${p.min_cohort}, min group ${p.min_group}</span>
+          ${saw ? `<span class="saw">Saw group count: ${q.group_sizes_seen_by_hospitals[0]} of ${q.pooled_rows}</span>` : ""}
+          ${st.checked && !d.released ? `<span class="reason">${esc(d.reason)}</span>` : ""}
+        </div>`;
+      })
+      .join("");
+  }
+
+  function renderServer(q) {
+    const s = A.sites[0];
+    $("a-server").innerHTML = `
+      <div class="cipher"><span class="cap">${esc(s.name)}'s column x, as the server holds it</span>… ${esc(s.x_snippet)} …</div>
+      <div class="cipher"><span class="cap">Encrypted result it computed</span>… ${esc(q.ciphertext_snippet)} …</div>
+      <div class="row"><span>Query</span><span class="mono">${esc(q.query)}</span></div>
+      <div class="row"><span>Rows per hospital</span><span>${A.sites.map((x) => x.rows).join(", ")}</span></div>
+      <div class="row"><span>Column names</span><span class="mono">${A.columns.join(", ")}</span></div>
+      <div class="row"><span>Result size</span><span>${fmt(q.result_kb / 1000, 2)} MB, ${q.ciphertexts} ciphertext${q.ciphertexts > 1 ? "s" : ""}</span></div>
+      <div class="row"><span>Compute time</span><span>${q.server_ms} ms</span></div>
+      <p class="cannot">Holds no key share, so it cannot decrypt a column or a result. It never sees a patient value.</p>`;
+  }
+
+  const LABELS = {
+    count: "patients in group", n: "patients pooled", mean: "mean", variance: "variance", r: "correlation r",
+    n_treated: "treated", mean_treated: "mean, treated", mean_control: "mean, untreated", difference: "difference", welch_t: "Welch t",  };  function headline(q) {
+    const s = q.statistic;
+    if ("count" in s) return [fmt(s.count, 0), "treated patients"];    if ("welch_t" in s) return [sign(s.difference, 3), `difference, t = ${s.welch_t.toFixed(2)}`];
+    if ("r" in s) return [sign(s.r, 3), "pooled r"];
+    if ("variance" in s) return [fmt(s.variance, 3), "variance"];
+    return [fmt(s.mean, 3), "mean biomarker"];
+  }
+  function renderResult(q, k) {
+    if (k < stepsFor(q).length) {
+      $("a-result").innerHTML = `<div class="locked"><b>Nothing to read yet</b><span>${q.refusal ? "The query is still being checked." : "The answer stays encrypted until every hospital releases its share."}</span></div>`;
+      return;
+    }
+    if (q.refusal) {
+      const by = q.decisions.filter((d) => !d.released).map((d) => d.hospital);
+      $("a-result").innerHTML = `
+        <div class="refused"><b>No result</b><span>${esc(q.refusal)}.</span></div>
+        <dl class="kv"><dt>Refused by</dt><dd>${by.length === A.sites.length ? "all five hospitals" : esc(by.join(", "))}</dd>
+        <dt>Value sums decrypted</dt><dd>none</dd></dl>
+        <p class="cannot">${q.id === "small-group" ? "The researcher never learns the subgroup's size. Only the hospitals saw it, in round 1." : "One refusal is enough: decryption needs a share from every hospital."}</p>`;
+      return;
+    }
+    const [big, label] = headline(q);
+    const rows = Object.keys(q.statistic)
+      .map((k) => `<dt>${esc(LABELS[k] || k)}</dt><dd>${fmt(q.statistic[k], 4)}</dd>`)
+      .join("");
+    $("a-result").innerHTML = `
+      <div class="big">${big}<small>${esc(label)}</small></div>
+      <dl class="kv">${rows}<dt>Error vs plaintext</dt><dd>${q.max_abs_error === 0 ? "0, exact" : q.max_abs_error.toExponential(1)}</dd></dl>
+      <p class="cannot">Sees this and nothing else: no rows, no per-hospital figures.</p>`;
+  }
+
+  /* ---------- Scenario A walkthrough ---------- */
+  const AN = A.sites.length;
+  const minGroup = A.sites[0].policy.min_group;
+  const minCohort = A.sites[0].policy.min_cohort;
+  const siteView = A.sites.map((s) => {
+    const bytes = s.x_snippet.split(" ").filter((b) => b !== "00");
+    return { name: s.name, init: s.name[0], plain: s.sample.slice(0, 3).map((r) => r.x.toFixed(2)).join(" "), cipher: bytes.slice(0, 5).join(" "), hex3: bytes.slice(0, 3).join(" ") };
+  });
+  const HY = (i) => 44 + i * 80;
+  const TRAY = (i) => ({ x: 142, y: HY(i) + 9, w: 150, h: 28 });
+  const TRAYC = (i) => ({ x: 217, y: HY(i) + 23 });
+  const KEY = (i) => ({ x: 314, y: HY(i) + 23 });
+  const INTAKE = (i) => ({ x: 500, y: 114 + i * 30 });
+  const MERGED = { x: 500, y: 190 };
+  const RCX = 835;
+  const LOCKAT = { x: RCX, y: 172 };
+  const SLOT = (i) => ({ x: RCX - 60 + i * 30, y: 358 });
+  const LANE = 448;
+  /* Decryption shares run along the bottom, under the server, so they visibly never pass through it */
+  const lane = (i) => {
+    const k = KEY(i), s = SLOT(i);
+    return `M ${k.x + 13} ${k.y} H 352 Q 364 ${k.y} 364 ${k.y + 12} V ${LANE - 12} Q 364 ${LANE} 376 ${LANE} H ${s.x - 12} Q ${s.x} ${LANE} ${s.x} ${LANE - 12} V ${s.y + 13}`;
+  };
+  const refusers = (q) => q.decisions.filter((d) => !d.released).map((d) => d.hospital);
+  function aState(q, k) {
+    const steps = stepsFor(q), refused = !!q.refusal;
+    const arrive = !refused && ((steps[4].state === "done" && k >= 5) || k >= 6);
+    return { steps, refused, enc: k >= 1, intake: k === 1, counts: q.two_rounds && k >= 3, checked: k >= 4, blocked: refused && k >= 5, arrive, result: k >= 6 };
+  }
+  function metaA(q, i, st) {
+    const site = A.sites[i], d = q.decisions.find((x) => x.hospital === site.name), g = q.group_sizes_seen_by_hospitals;
+    if (st.checked && !d.released) {
+      if (q.id === "small-group") return [`sees a group of ${g[0]}, under ${minGroup} · refuses`, true];
+      const p = (q.policies && q.policies[site.name]) || site.policy;
+      return [`allows ${p.allowed.join(", ")} only · refuses`, true];
+    }
+    if (st.counts && g.length) return [`${site.rows} patients · sees groups ${g[0]} and ${g[1]}`, false];
+    return [`${site.rows} patients`, false];
+  }
+  function headNum(q) {
+    const s = q.statistic;
+    if ("count" in s) return { v: s.count, f: (x) => fmt(Math.round(x), 0), label: "treated patients" };    if ("welch_t" in s) return { v: s.difference, f: (x) => sign(x, 3), label: `difference, t = ${sign(s.welch_t, 2)}` };
+    if ("r" in s) return { v: s.r, f: (x) => sign(x, 3), label: "pooled correlation r" };
+    if ("variance" in s) return { v: s.variance, f: (x) => x.toFixed(3), label: "variance" };
+    return { v: s.mean, f: (x) => x.toFixed(3), label: "mean biomarker" };
+  }
+  const errText = (q) => (q.max_abs_error === 0 ? "exactly the plaintext answer" : `within ${q.max_abs_error.toExponential(0)} of plaintext`);
+  const mergedBody = (q) => tokBody(196, 56, "Encrypted result", `${q.ciphertexts} ciphertext${q.ciphertexts > 1 ? "s" : ""}, ${fmt(q.result_kb / 1000, 2)} MB`);
+  const intakeBody = (i) => tokBody(132, 26, `${siteView[i].init} · ${siteView[i].hex3}`);
+  const shareBody = (i) => `<g class="share"><circle r="12"/><text y="4.5" text-anchor="middle">${siteView[i].init}</text></g>`;
+  const dotBody = (ok) => `<g><circle r="13" class="${ok ? "dot-ok" : "dot-stop"}"/>${ok ? icon.check : icon.cross}</g>`;
+  const chipBody = () => `<g class="tok"><rect x="-30" y="-11" width="60" height="22" rx="11"/><text class="tk2" x="0" y="4" text-anchor="middle">count</text></g>`;
+  function resultMarkup(q, val) {
+    const h = headNum(q);
+    return `<text class="big-num" id="a-big" x="${RCX}" y="186" text-anchor="middle">${esc(h.f(val === undefined ? h.v : val))}</text>` +
+      `<text class="t-meta" x="${RCX}" y="216" text-anchor="middle">${esc(h.label)}</text>` +
+      `<text class="t-small" x="${RCX}" y="240" text-anchor="middle">${esc(errText(q))}</text>`;
+  }
+  function refusalMarkup(q) {
+    const why = q.id === "small-group" ? `a group under ${minGroup} patients` : `${refusers(q).join(", ")} refused`;
+    return `<text class="big-num bad" x="${RCX}" y="184" text-anchor="middle">No result</text>` +
+      `<text class="t-meta bad" x="${RCX}" y="214" text-anchor="middle">${esc(why)}</text>` +
+      `<text class="t-small" x="${RCX}" y="238" text-anchor="middle">patient values never decrypted</text>`;
+  }
+
+  function sceneA(k) {
+    const q = current, st = aState(q, k), out = [];
+    out.push(`<text class="t-col" x="20" y="28">Hospitals</text><text class="t-col" x="500" y="28" text-anchor="middle">Server</text><text class="t-col" x="${RCX}" y="28" text-anchor="middle">Researcher</text>`);
+    out.push(A.sites.map((_, i) => `<path class="lane" d="${lane(i)}"/>`).join(""));
+    out.push(`<rect class="box" x="390" y="60" width="220" height="240" rx="12"/><text class="t-meta" x="500" y="88" text-anchor="middle">Computes on ciphertext</text><text class="t-small" x="500" y="284" text-anchor="middle">Holds no key share</text>`);
+    out.push(`<rect class="box" x="690" y="60" width="290" height="350" rx="12"/><text class="t-meta" x="${RCX}" y="88" text-anchor="middle">Gets one answer, or nothing</text><text class="t-meta" x="${RCX}" y="328" text-anchor="middle">Decryption shares</text>`);
+    out.push(A.sites.map((_, i) => { const p = SLOT(i); return st.arrive ? place(p.x, p.y, shareBody(i)) : `<circle class="slot" cx="${p.x}" cy="${p.y}" r="12"/>`; }).join(""));
+    out.push(`<text class="t-meta${st.blocked ? " bad" : ""}" id="a-sharecount" x="${RCX}" y="396" text-anchor="middle">${st.arrive ? `${AN} of ${AN}` : st.blocked ? `0 of ${AN}, blocked` : `0 of ${AN}`}</text>`);
+    A.sites.forEach((site, i) => {
+      const y = HY(i), t = TRAY(i), v = siteView[i], [meta, bad] = metaA(q, i, st);
+      const d = q.decisions.find((x) => x.hospital === site.name);
+      out.push(`<g id="a-h${i}"><rect class="card" x="20" y="${y}" width="310" height="68" rx="10"/>` +
+        `<text class="t-name" x="44" y="${y + 29}">${esc(site.name)}</text>` +
+        `<rect class="tray${st.enc ? " enc" : ""}" id="a-tray${i}" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="6"/>` +
+        `<text class="mono-t${st.enc ? " enc-text" : ""}" id="a-tt${i}" x="${t.x + 10}" y="${t.y + 19}">${esc(st.enc ? v.cipher : v.plain)}</text>` +
+        (st.enc ? place(t.x + t.w - 13, t.y + 13, icon.lock()) : "") +
+        place(KEY(i).x, KEY(i).y, icon.key(), `a-key${i}`) +
+        `<text class="t-meta${bad ? " bad" : ""}" id="a-meta${i}" x="44" y="${y + 54}">${esc(meta)}</text>` +
+        (st.checked ? place(20, y + 34, dotBody(d.released)) : "") + `</g>`);
+    });
+    if (st.intake) out.push(A.sites.map((_, i) => place(INTAKE(i).x, INTAKE(i).y, intakeBody(i), `a-in${i}`)).join(""));
+    if (k >= 2 && !st.arrive) out.push(place(MERGED.x, MERGED.y, mergedBody(q), "a-merged"));
+    if (st.blocked) out.push(`<text class="tag" x="500" y="246" text-anchor="middle">stays encrypted</text>`);
+    if (st.result) out.push(st.refused ? refusalMarkup(q) : resultMarkup(q));
+    else if (st.arrive) out.push(place(LOCKAT.x, LOCKAT.y, mergedBody(q), "a-merged"));
+    else out.push(`<rect class="empty" x="${RCX - 98}" y="${LOCKAT.y - 28}" width="196" height="56" rx="8"/>`);
+    return out.join("");
+  }
+
+  function captionA(k) {
+    const q = current, st = aState(q, k), g = q.group_sizes_seen_by_hospitals, by = refusers(q), op = q.query.split("(")[0], v0 = siteView[0];
+    if (k === 0) return ["Each hospital keeps its own patients' rows.", `${patients} synthetic patients across ${AN} hospitals. Press Next or Play to run ${q.query}.`];
+    if (k === 1) return ["Each hospital encrypts its rows before they leave.", `${v0.name}'s values ${v0.plain.split(" ").join(", ")} become ciphertext. ${fmt(A.sites[0].upload_mb, 2)} MB per hospital, uploaded once.`];
+    if (k === 2) return ["The server computes on ciphertext without opening it.", `${q.ciphertexts} encrypted sum${q.ciphertexts > 1 ? "s" : ""} for ${q.query} in ${q.server_ms} ms. It holds no key share, so it can't read ${q.ciphertexts > 1 ? "them" : "it"}.`];
+    if (k === 3) return q.two_rounds
+      ? ["Round 1 decrypts only the group counts, for the hospitals.", `They see ${g[0]} and ${g[1]} patients before any patient value is decrypted.`]
+      : ["No subgroup in this query, so there is no count round.", `${q.query} needs no group sizes.`];
+    if (k === 4) {
+      if (q.id === "small-group") return [`The ${minGroup}-patient rule stops this query.`, `The subgroup has ${g[0]} patients, so all ${AN} hospitals refuse before any value is decrypted.`];
+      if (st.refused) {
+        const p = (q.policies && q.policies[by[0]]) || A.sites.find((s) => s.name === by[0]).policy;
+        return [`${by.join(", ")}'s rules stop this query.`, `${by[0]}'s policy allows ${p.allowed.join(", ")} only, so it refuses ${op}.`];
+      }
+      return ["Every hospital checks the query against its own rules.", q.two_rounds
+        ? `Both groups have at least ${minGroup} patients, and all ${AN} allow ${op}.`
+        : `${q.pooled_rows} patients pooled, above the ${minCohort}-patient floor, and all ${AN} allow ${op}.`];
+    }
+    if (k === 5) {
+      if (st.blocked) return ["No decryption shares are released.", q.id === "small-group" ? `The ${g[0]} patients' values are never decrypted.` : "One refusal is enough, since decryption needs every hospital."];
+      if (st.steps[4].state === "skip") return ["A count has no patient values to release.", "Nothing beyond the group count is ever decrypted."];
+      return ["Each hospital sends the researcher a decryption share.", `Each share is made with that hospital's key share, which never leaves. Decryption needs all ${AN}.`];
+    }
+    if (st.refused) return ["The researcher gets a refusal and no number.", q.id === "small-group" ? "It never learns the subgroup's size." : `It learns only that ${by.join(", ")} refused.`];
+    const h = headNum(q);
+    return ["The researcher decrypts one pooled answer and nothing else.", `${h.f(h.v)}, ${h.label}, ${errText(q)}. No rows, no per-hospital figures.`];
+  }
+
+  async function transA(k, c) {
+    const q = current, st = aState(q, k), before = aState(q, k - 1);
+    const pulseKeys = (ms = 500) => c.tween(ms, (t) => siteView.forEach((_, i) => at(c.get(`a-key${i}`), KEY(i).x, KEY(i).y, 1 + 0.45 * Math.sin(Math.PI * t))));
+    const sendShares = async () => {
+      const tok = c.get("a-merged");
+      const shares = siteView.map((_, i) => { const g = c.add(shareBody(i)); g.style.opacity = "0"; at(g, KEY(i).x, KEY(i).y); return g; });
+      await pulseKeys(450);
+      if (c.dead()) return;
+      const counter = c.get("a-sharecount");
+      let landed = 0;
+      const flights = shares.map((g, i) => c.wait(i * 170).then(() => along(c, g, lane(i), 1150)).then(() => { landed += 1; counter.textContent = `${landed} of ${AN}`; }));
+      await Promise.all([fly(c, tok, MERGED, LOCKAT, 1000, -70), ...flights]);
+    };
+
+    if (k === 1) {
+      const texts = siteView.map((_, i) => c.get(`a-tt${i}`));
+      siteView.forEach((_, i) => { c.get(`a-tray${i}`).classList.add("enc"); texts[i].classList.add("enc-text"); });
+      await c.tween(1000, (t) => texts.forEach((e, i) => { e.textContent = scramble(siteView[i].plain, siteView[i].cipher, t); }));
+      if (c.dead()) return;
+      siteView.forEach((_, i) => { const t = TRAY(i); c.add(place(t.x + t.w - 13, t.y + 13, icon.lock())); });
+      const toks = siteView.map((_, i) => { const g = c.add(intakeBody(i)); g.style.opacity = "0"; at(g, TRAYC(i).x, TRAYC(i).y); return g; });
+      await Promise.all(toks.map((g, i) => c.wait(i * 120).then(() => fly(c, g, TRAYC(i), INTAKE(i), 850, -30))));
+      return;
+    }
+    if (k === 2) {
+      const ins = siteView.map((_, i) => c.get(`a-in${i}`));
+      await c.tween(700, (t) => ins.forEach((g, i) => { at(g, lerp(INTAKE(i).x, MERGED.x, t), lerp(INTAKE(i).y, MERGED.y, t), lerp(1, 0.6, t)); g.style.opacity = String(1 - 0.85 * t); }));
+      if (c.dead()) return;
+      ins.forEach((g) => { g.style.opacity = "0"; });
+      const m = c.add(mergedBody(q));
+      at(m, MERGED.x, MERGED.y, 0.5);
+      await c.tween(450, (t) => at(m, MERGED.x, MERGED.y, 0.5 + 0.5 * t + 0.15 * Math.sin(Math.PI * t)));
+      await c.wait(250);
+      return;
+    }
+    if (k === 3) {
+      if (!q.two_rounds) { await c.wait(500); return; }
+      const chips = siteView.map(() => { const g = c.add(chipBody()); g.style.opacity = "0"; at(g, MERGED.x, MERGED.y); return g; });
+      await Promise.all(chips.map((g, i) => c.wait(i * 100).then(() => fly(c, g, MERGED, TRAYC(i), 800, -20))));
+      if (c.dead()) return;
+      await pulseKeys();
+      if (c.dead()) return;
+      chips.forEach((g) => { g.style.opacity = "0"; });
+      siteView.forEach((_, i) => { c.get(`a-meta${i}`).textContent = metaA(q, i, st)[0]; });
+      await c.wait(450);
+      return;
+    }
+    if (k === 4) {
+      for (let i = 0; i < AN; i++) {
+        const d = q.decisions.find((x) => x.hospital === A.sites[i].name), y = HY(i) + 34;
+        const g = c.add(dotBody(d.released));
+        at(g, 20, y, 0.01);
+        c.tween(340, (t) => at(g, 20, y, pop(t)));
+        if (!d.released) {
+          const meta = c.get(`a-meta${i}`), card = c.get(`a-h${i}`);
+          meta.textContent = metaA(q, i, st)[0];
+          meta.classList.add("bad");
+          c.tween(520, (t) => card.setAttribute("transform", `translate(${(6 * Math.sin(t * Math.PI * 6) * (1 - t)).toFixed(2)} 0)`));
+        }
+        await c.wait(160);
+        if (c.dead()) return;
+      }
+      await c.wait(500);
+      return;
+    }
+    if (k === 5) {
+      if (st.arrive) { await sendShares(); await c.wait(250); return; }
+      if (st.blocked) {
+        const tag = c.add(`<text class="tag" x="500" y="246" text-anchor="middle">stays encrypted</text>`);
+        tag.style.opacity = "0";
+        await c.tween(700, (t) => {
+          tag.style.opacity = String(t);
+          siteView.forEach((_, i) => at(c.get(`a-key${i}`), KEY(i).x + 3 * Math.sin(t * Math.PI * 8) * (1 - t), KEY(i).y));
+        });
+        if (c.dead()) return;
+        const counter = c.get("a-sharecount");
+        counter.textContent = `0 of ${AN}, blocked`;
+        counter.classList.add("bad");
+        await c.wait(300);
+        return;
+      }
+      await c.wait(500);
+      return;
+    }
+    if (st.refused) {
+      const g = c.add(refusalMarkup(q));
+      g.style.opacity = "0";
+      await c.tween(450, (t) => { g.style.opacity = String(t); g.setAttribute("transform", `translate(${RCX} 200) scale(${lerp(1.25, 1, t).toFixed(3)}) translate(${-RCX} -200)`); });
+      await c.wait(200);
+      return;
+    }
+    if (!before.arrive) { await sendShares(); if (c.dead()) return; }
+    const tok = c.get("a-merged"), shackle = tok.querySelector(".shackle");
+    await c.tween(450, (t) => { if (shackle) shackle.setAttribute("transform", `translate(0 ${(-5 * t).toFixed(2)})`); });
+    if (c.dead()) return;
+    const h = headNum(q), g = c.add(resultMarkup(q, 0)), big = g.querySelector("#a-big");
+    g.style.opacity = "0";
+    await c.tween(900, (t) => {
+      tok.style.opacity = String(1 - Math.min(1, t * 2.5));
+      g.style.opacity = String(Math.min(1, t * 2));
+      if (big) big.textContent = h.f(h.v * t);
+    });
+    await c.wait(200);
+  }
+
+  const stageA = Stage($("a-stage"), {
+    W: 1000, H: 470,
+    label: "Walkthrough of one encrypted query: five hospitals, an untrusted server and a researcher",
+    steps: () => stepsFor(current),
+    caption: captionA,
+    scene: sceneA,
+    transition: transA,
+    onLevel: (k) => { renderSites(current, k); renderResult(current, k); },
+  });
+
+  function select(q, animate) {
+    current = q;
+    all.forEach((x) => x.button && x.button.setAttribute("aria-pressed", x === q ? "true" : "false"));
+    $("a-plain").textContent = q.plain;
+    $("a-code").textContent = q.query;
+    renderServer(q);
+    if (animate) replay(stageA); else { stageA.stop(); stageA.draw(stageA.total()); }
+  }
+  select(all[all.findIndex((q) => q.query === "GROUP_DIFF(x, g)" && !q.refusal)] || all[0], false);
+
+  /* Why pool: forest plot */
+  const P = A.pooling;
+  const lowest = P.sites.reduce((m, s) => (s.r < m.r ? s : m));
+  const highest = P.sites.reduce((m, s) => (s.r > m.r ? s : m));
+  $("why-text").innerHTML = `A rare disease leaves each site with a few dozen patients. Alone, the sites disagree: <b>${esc(lowest.site)}</b> sees r = ${sign(lowest.r)}, <b>${esc(highest.site)}</b> sees ${sign(highest.r)}. Pooled under encryption, all ${P.pooled.n} patients give <b>${sign(P.pooled.r)}</b> with a far narrower interval than any one site, and no hospital shows another its rows.`;
+
+  (function forest() {
+    const rows = P.sites.map((s) => ({ ...s, label: `${s.site} (n=${s.n})`, color: "var(--accent)" })).concat([{ ...P.pooled, site: "Pooled", label: `Pooled (n=${P.pooled.n})`, color: "var(--pooled)" }]);
+    const W = 560, left = 118, right = 50, top = 8, rowH = 34, H = top + rows.length * rowH + 30;
+    const x0 = -0.2, x1 = 0.9;
+    const x = (v) => left + ((v - x0) / (x1 - x0)) * (W - left - right);
+    const ticks = [0, 0.25, 0.5, 0.75];
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Correlation per hospital with 95 percent intervals, and pooled">`;
+    ticks.forEach((t) => { svg += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - 26}"/><text x="${x(t)}" y="${H - 8}" text-anchor="middle">${t.toFixed(2)}</text>`; });
+    svg += `<line x1="${x(P.pooled.r)}" x2="${x(P.pooled.r)}" y1="${top}" y2="${H - 26}" stroke="var(--pooled)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+    rows.forEach((r, i) => {
+      const y = top + i * rowH + rowH / 2;
+      svg += `<text x="${left - 10}" y="${y + 4}" text-anchor="end">${esc(r.label)}</text>`;
+      svg += `<line x1="${x(r.low)}" x2="${x(r.high)}" y1="${y}" y2="${y}" stroke="${r.color}" stroke-width="2.5" stroke-linecap="round"/>`;
+      svg += `<circle data-i="${i}" cx="${x(r.r)}" cy="${y}" r="5.5" fill="${r.color}" stroke="var(--surface)" stroke-width="2"/>`;
+      svg += `<text class="value" x="${W - right + 8}" y="${y + 4}">${sign(r.r)}</text>`;
+      svg += `<rect class="hit" x="${left}" y="${y - rowH / 2}" width="${W - left - right}" height="${rowH}" data-i="${i}"/>`;
+    });
+    svg += `</svg>`;
+    const box = $("forest");
+    box.innerHTML = svg + `<div class="tip" hidden></div>`;
+    const tip = box.querySelector(".tip");
+    box.querySelectorAll(".hit").forEach((h) => {
+      h.addEventListener("pointerenter", () => {
+        const r = rows[+h.dataset.i];
+        tip.textContent = `${r.label}: r ${sign(r.r, 3)}, 95% CI ${sign(r.low)} to ${sign(r.high)}`;
+        const bb = box.getBoundingClientRect();
+        const dot = box.querySelector(`circle[data-i="${h.dataset.i}"]`).getBoundingClientRect();
+        tip.style.left = Math.min(Math.max(dot.left - bb.left + dot.width / 2, 120), bb.width - 120) + "px";
+        tip.style.top = dot.top - bb.top - 4 + "px";
+        tip.hidden = false;
+      });
+      h.addEventListener("pointerleave", () => { tip.hidden = true; });
+    });
+  })();
+
+  /* ---------- Scenario B ---------- */
+  const B = D.scenario_b;
+  $("b-facts").innerHTML = [
+    `<span><b>${B.features.length}</b> features per patient</span>`,
+    `<span>Keys <b>${fmt(B.key_material_mb, 1)} MB</b>, sent once per session</span>`,
+    `<span>Alert threshold <b>${B.threshold.toFixed(2)}</b>, or <b>${B.mapped_threshold.toFixed(3)}</b> on the encrypted score</span>`,
+    `<span>Budget <b>${B.budget.max_batches}</b> batches per hospital</span>`,
+  ].join("");
+
+  const SHORT = { lactate: "Lactate", heart_rate: "HR", respiratory_rate: "RR", temperature: "Temp", white_cell_count: "WBC", age: "Age", creatinine: "Creat", mean_arterial_pressure: "MAP" };
+  $("b-patients").innerHTML =
+    `<thead><tr><th>Patient</th>${B.features.map((f) => `<th title="${esc(f.replace(/_/g, " "))}">${esc(SHORT[f] || f)}</th>`).join("")}<th>Score</th><th>Alert</th></tr></thead><tbody>` +
+    B.sample.map((p) => `<tr><td class="mono">${esc(p.patient)}</td>${p.features.map((v) => `<td>${v.toFixed(2)}</td>`).join("")}<td><b>${p.encrypted_score.toFixed(3)}</b></td><td>${p.alert ? '<span class="pill stop">Alert</span>' : '<span class="pill wait">No</span>'}</td></tr>`).join("") +
+    `</tbody>`;
+  $("b-hospital-note").textContent = `Features are standardized values. Scores are decrypted here and match the vendor's plaintext model to within 1e-5. The alert fires at ${B.mapped_threshold.toFixed(3)}, the vendor's ${B.threshold.toFixed(2)} mapped to the encrypted score's scale.`;
+
+  $("b-weights").innerHTML =
+    `<thead><tr><th>Secret weight</th><th>Value</th></tr></thead><tbody>` +
+    B.features.map((f, i) => `<tr><td>${esc(f.replace(/_/g, " "))}</td><td class="secret">${sign(B.model.weights[i])}</td></tr>`).join("") +
+    `<tr><td>bias</td><td class="secret">${sign(B.model.bias)}</td></tr></tbody>`;
+
+  let census = B.census[1];
+  function renderVendor() {
+    const c = census;
+    $("b-vendor").innerHTML = `
+      <div class="cipher"><span class="cap">Feature "lactate" for one batch, as the vendor receives it</span>… ${esc(B.feature_snippet)} …</div>
+      <div class="row"><span>Hospital</span><span>Alder</span></div>
+      <div class="row"><span>Batches</span><span>${c.batches} of 8,192 slots each</span></div>
+      <div class="row"><span>Ciphertexts per batch</span><span>${B.ciphertexts_per_batch}, one per feature</span></div>
+      <div class="row"><span>Received</span><span>${fmt(c.up_mb, 1)} MB</span></div>
+      <div class="row"><span>Sent back</span><span>${fmt(c.down_mb, 2)} MB of encrypted scores</span></div>
+      <div class="row"><span>Round trip</span><span>${fmt(c.round_trip_s, 2)} s</span></div>
+      <div class="row"><span>Budget used</span><span>${c.batches} of ${B.budget.max_batches}</span></div>
+      <p class="cannot">Batches are padded to 8,192 slots, so the vendor learns how many batches arrived, not how many patients (${c.patients.toLocaleString("en-US")} here) or who they are.</p>`;
+    document.querySelectorAll("#b-census .chip").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.n === c.patients ? "true" : "false"));
+  }
+  B.census.forEach((c) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.dataset.n = c.patients;
+    b.textContent = `${c.patients.toLocaleString("en-US")} patients`;
+    b.addEventListener("click", () => { census = c; renderVendor(); replay(stageB); });
+    $("b-census").appendChild(b);
+  });
+  renderVendor();
+
+  /* ---------- Scenario B walkthrough ---------- */
+  const SLOTS = 8192;
+  const fbytes = B.feature_snippet.split(" ").filter((b) => b.length === 2 && b !== "00");
+  const bRows = B.sample.slice(0, 4).map((p, j) => ({
+    id: p.patient,
+    plain: p.features.slice(0, 4).map((v) => sign(v, 2)).join(" "),
+    cipher: Array.from({ length: 8 }, (_, i) => fbytes[(j * 5 + i) % fbytes.length]).join(" "),
+    score: p.encrypted_score,
+    alert: p.alert,
+  }));
+  const BROW = (j) => 100 + j * 40;
+  const BTRAY = (j) => ({ x: 128, y: BROW(j) - 15, w: 236, h: 30 });
+  const LAND = { x: 250, y: 262 };
+  const BATCHAT = { x: 250, y: 324 };
+  const VIN = { x: 790, y: 304 };
+  const MODELC = { x: 790, y: 219 };
+  const BARX = 40, BARW = 420, BARY = 312, BARH = 24, BGAP = 8;
+  function bars(cs) {
+    const n = cs.batches, w = (BARW - BGAP * (n - 1)) / n;
+    return Array.from({ length: n }, (_, i) => ({ x: BARX + i * (w + BGAP), w, fill: Math.max(0, Math.min(1, (cs.patients - i * SLOTS) / SLOTS)) }));
+  }
+  const batchText = (cs, packed) => packed
+    ? `${cs.patients.toLocaleString("en-US")} patients, ${cs.batches} batch${cs.batches > 1 ? "es" : ""}, ${(cs.batches * SLOTS).toLocaleString("en-US")} slots sent`
+    : `${cs.patients.toLocaleString("en-US")} patients to score`;
+  const batchBody = (cs) => tokBody(230, 44, `${cs.batches} batch${cs.batches > 1 ? "es" : ""}, ${cs.batches * B.ciphertexts_per_batch} ciphertexts`, `${fmt(cs.up_mb, 1)} MB`,
+    cs.batches > 1 ? `<rect class="stack" x="-109" y="-16" width="230" height="44" rx="8"/>` : "");
+  const scoresBody = (cs) => tokBody(200, 44, "Encrypted scores", `${fmt(cs.down_mb, 2)} MB`);
+  const alertPill = (on) => `<g class="${on ? "pill-alert" : "pill-no"}"><rect x="-22" y="-11" width="44" height="22" rx="11"/><text y="4" text-anchor="middle">${on ? "Alert" : "No"}</text></g>`;
+  const wNames = B.features.map((f) => SHORT[f] || f).concat("bias");
+  const wVals = B.model.weights.concat(B.model.bias);
+
+  function sceneB(k) {
+    const cs = census, out = [];
+    out.push(`<defs><pattern id="b-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch" x1="0" y1="0" x2="0" y2="8"/></pattern></defs>`);
+    out.push(`<text class="t-col" x="20" y="28">Hospital</text><text class="t-col" x="600" y="28">Vendor</text>`);
+    out.push(`<rect class="box" x="20" y="44" width="460" height="364" rx="12"/><rect class="box" x="600" y="44" width="380" height="364" rx="12"/>`);
+    out.push(`<text class="t-head" x="40" y="72">Patient</text><text class="t-head" x="128" y="72">Features, 4 of 8</text><text class="t-head" x="376" y="72">Score</text><text class="t-head" x="451" y="72" text-anchor="middle">Alert</text>`);
+    bRows.forEach((r, j) => {
+      const t = BTRAY(j), y = BROW(j);
+      out.push(`<text class="t-meta" x="40" y="${y + 5}">${esc(r.id)}</text>` +
+        `<rect class="tray${k >= 1 ? " enc" : ""}" id="b-tray${j}" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="6"/>` +
+        `<text class="mono-t${k >= 1 ? " enc-text" : ""}" id="b-tt${j}" x="${t.x + 10}" y="${y + 5}">${esc(k >= 1 ? r.cipher : r.plain)}</text>` +
+        (k >= 1 ? place(t.x + t.w - 13, y, icon.lock()) : "") +
+        (k >= 5 ? `<text class="score" id="b-sc${j}" x="376" y="${y + 5}">${r.score.toFixed(3)}</text>` + place(451, y, alertPill(r.alert)) : ""));
+    });
+    out.push(`<text class="t-meta" x="${BARX}" y="302">Batches of ${SLOTS.toLocaleString("en-US")} slots</text>`);
+    bars(cs).forEach((b, i) => out.push(`<rect class="bar-bg" x="${b.x}" y="${BARY}" width="${b.w}" height="${BARH}" rx="4"/>` +
+      `<rect class="bar-fill" id="b-fill${i}" x="${b.x}" y="${BARY}" width="${(k >= 1 ? b.w * b.fill : 0).toFixed(1)}" height="${BARH}" rx="4"/>`));
+    out.push(`<text class="t-small" id="b-batchtext" x="${BARX}" y="360">${esc(batchText(cs, k >= 1))}</text>`);
+    out.push(place(BARX + 9, 388, icon.key()) + `<text class="t-meta" x="${BARX + 28}" y="392">Secret key stays at the hospital</text>`);
+    out.push(`<text class="t-meta" x="620" y="80">Secret weights</text>` + place(732, 75, icon.lock("var(--pooled)")));
+    out.push(`<g id="b-weights">` + wNames.map((nm, i) => {
+      const c = i % 3, r = (i / 3) | 0;
+      return `<text class="t-meta" x="${620 + c * 120}" y="${106 + r * 28}">${esc(nm)} <tspan class="w-val">${sign(wVals[i])}</tspan></text>`;
+    }).join("") + `</g>`);
+    out.push(`<rect class="model${k === 3 ? " hot" : ""}" id="b-model" x="630" y="192" width="320" height="54" rx="10"/><text class="t-meta" x="${MODELC.x}" y="${MODELC.y + 5}" text-anchor="middle">cubic sigmoid of w·x + b</text>`);
+    out.push(`<text class="t-meta" x="${VIN.x}" y="390" text-anchor="middle">Never sees a patient or a score</text>`);
+    if (k === 2) out.push(place(VIN.x, VIN.y, batchBody(cs), "b-tok"));
+    else if (k === 3) out.push(place(VIN.x, VIN.y, scoresBody(cs), "b-tok"));
+    else if (k === 4) out.push(place(LAND.x, LAND.y, scoresBody(cs), "b-tok"));
+    return out.join("");
+  }
+
+  function captionB(k) {
+    const cs = census, P = cs.patients.toLocaleString("en-US"), n = cs.batches;
+    if (k === 0) return ["The hospital keeps its patients' vitals.", `${P} patients to score with the vendor's model. Press Next or Play.`];
+    if (k === 1) return ["The hospital encrypts each patient's features under its own key.",
+      cs.patients < SLOTS ? `${P} patients pack into one batch of ${SLOTS.toLocaleString("en-US")} slots. The rest is padding.`
+        : cs.patients === SLOTS ? `${P} patients fill exactly one batch.`
+          : `${P} patients fill ${n} batches of ${SLOTS.toLocaleString("en-US")} slots, the last one padded.`];
+    if (k === 2) return ["Only ciphertext goes to the vendor.", `${fmt(cs.up_mb, 1)} MB for ${n} batch${n > 1 ? "es" : ""}. The vendor learns how many batches, not how many patients.`];
+    if (k === 3) return ["The vendor runs its secret model on ciphertext.", `Weights times features, plus bias, through a cubic sigmoid. ${fmt(cs.round_trip_s, 2)} s round trip, and it never sees a value.`];
+    if (k === 4) return ["Encrypted scores go back to the hospital.", `${fmt(cs.down_mb, 2)} MB. Only the hospital's key can open them.`];
+    const al = B.alerts;
+    return ["The hospital decrypts the scores and acts on alerts.",
+      `Alerts fire at ${al.mapped_threshold.toFixed(3)}, the vendor's ${al.threshold.toFixed(2)} mapped to the encrypted score. Same call as the exact model for ${Math.round(al.agreement_mapped_threshold * 100)}% of ${al.patients.toLocaleString("en-US")} patients.`];
+  }
+  function stepsB() {
+    const cs = census;
+    return [
+      { who: "Hospital", what: "Encrypts features", note: `${B.features.length} per patient, its own key`, state: "done" },
+      { who: "Hospital", what: "Sends ciphertext", note: `${fmt(cs.up_mb, 1)} MB, ${cs.batches} batch${cs.batches > 1 ? "es" : ""}`, state: "done" },
+      { who: "Vendor", what: "Scores on ciphertext", note: "secret weights, cubic sigmoid", state: "done" },
+      { who: "Vendor", what: "Returns encrypted scores", note: `${fmt(cs.down_mb, 2)} MB`, state: "done" },
+      { who: "Hospital", what: "Decrypts and alerts", note: `threshold ${B.alerts.mapped_threshold.toFixed(3)}`, state: "done" },
+    ];
+  }
+
+  async function transB(k, c) {
+    const cs = census;
+    if (k === 1) {
+      const texts = bRows.map((_, j) => c.get(`b-tt${j}`));
+      bRows.forEach((_, j) => { c.get(`b-tray${j}`).classList.add("enc"); texts[j].classList.add("enc-text"); });
+      const bs = bars(cs);
+      await c.tween(1100, (t) => {
+        texts.forEach((e, j) => { e.textContent = scramble(bRows[j].plain, bRows[j].cipher, t); });
+        bs.forEach((b, i) => c.get(`b-fill${i}`).setAttribute("width", (b.w * b.fill * t).toFixed(1)));
+      });
+      if (c.dead()) return;
+      bRows.forEach((_, j) => { const t = BTRAY(j); c.add(place(t.x + t.w - 13, BROW(j), icon.lock())); });
+      c.get("b-batchtext").textContent = batchText(cs, true);
+      await c.wait(500);
+      return;
+    }
+    if (k === 2) {
+      const g = c.add(batchBody(cs));
+      g.style.opacity = "0";
+      at(g, BATCHAT.x, BATCHAT.y, 0.6);
+      await c.tween(400, (t) => { g.style.opacity = String(t); at(g, BATCHAT.x, BATCHAT.y, lerp(0.6, 1, t)); });
+      if (c.dead()) return;
+      await fly(c, g, BATCHAT, VIN, 1300, -110);
+      await c.wait(250);
+      return;
+    }
+    if (k === 3) {
+      const tok = c.get("b-tok"), model = c.get("b-model"), weights = c.get("b-weights");
+      await c.tween(600, (t) => at(tok, VIN.x, lerp(VIN.y, MODELC.y, t), lerp(1, 0.7, t)));
+      if (c.dead()) return;
+      model.classList.add("hot");
+      await c.tween(900, (t) => weights.style.opacity = String(1 - 0.55 * Math.sin(Math.PI * t)));
+      if (c.dead()) return;
+      tok.innerHTML = scoresBody(cs);
+      await c.tween(600, (t) => at(tok, VIN.x, lerp(MODELC.y, VIN.y, t), lerp(0.7, 1, t)));
+      await c.wait(250);
+      return;
+    }
+    if (k === 4) {
+      await fly(c, c.get("b-tok"), VIN, LAND, 1300, -110);
+      await c.wait(250);
+      return;
+    }
+    const tok = c.get("b-tok"), shackle = tok.querySelector(".shackle");
+    await c.tween(450, (t) => { if (shackle) shackle.setAttribute("transform", `translate(0 ${(-5 * t).toFixed(2)})`); });
+    if (c.dead()) return;
+    const cells = bRows.map((r, j) => {
+      const y = BROW(j), s = c.add(`<text class="score" x="376" y="${y + 5}">0.000</text>`).querySelector("text");
+      const p = c.add(alertPill(r.alert));
+      at(p, 451, y, 0.01);
+      return { r, s, p, y };
+    });
+    await c.tween(800, (t) => {
+      tok.style.opacity = String(1 - Math.min(1, t * 2.5));
+      cells.forEach(({ r, s }) => { if (s) s.textContent = (r.score * t).toFixed(3); });
+    });
+    if (c.dead()) return;
+    for (const { p, y } of cells) {
+      c.tween(340, (t) => at(p, 451, y, pop(t)));
+      await c.wait(140);
+      if (c.dead()) return;
+    }
+    await c.wait(400);
+  }
+
+  const stageB = Stage($("b-stage"), {
+    W: 1000, H: 420,
+    label: "Walkthrough of one encrypted scoring run between a hospital and a model vendor",
+    steps: stepsB,
+    caption: captionB,
+    scene: sceneB,
+    transition: transB,
+  });
+  stageB.draw(stageB.total());
+
+  const al = B.alerts;
+  $("alerts-text").innerHTML = `A hospital acts on alerts, not raw scores. Measured on <b>${al.patients.toLocaleString("en-US")}</b> synthetic patients against the vendor's exact model.`;
+  $("alerts").innerHTML = [
+    [`${Math.round(al.top_share_overlap * 100)}%`, `same patients in the top ${Math.round(al.top_share * 100)}% highest-risk list`],
+    [`${(al.agreement_same_threshold * 100).toFixed(1)}%`, `same alert call with ${al.threshold.toFixed(2)} on both scores`],
+    [`${Math.round(al.agreement_mapped_threshold * 100)}%`, `same alert call once the threshold is mapped to ${al.mapped_threshold.toFixed(3)}`],
+  ].map(([v, l]) => `<div class="stat"><span class="v">${v}</span><span class="l">${esc(l)}</span></div>`).join("");
+
+  const ex = B.extraction;
+  $("extract-text").innerHTML = `The model is linear before the sigmoid. A hospital sends <b>${ex.rows_sent} chosen rows in ${ex.calls} call</b>: all zeros, then one feature at a time. It inverts the returned scores and reads off every weight.`;
+  $("extract").innerHTML =
+    `<thead><tr><th>Weight</th><th>Vendor's</th><th>Recovered</th></tr></thead><tbody>` +
+    B.features.map((f, i) => `<tr><td>${esc(f.replace(/_/g, " "))}</td><td>${sign(ex.true_weights[i], 3)}</td><td>${sign(ex.recovered_weights[i], 3)}</td></tr>`).join("") +
+    `<tr><td>bias</td><td>${sign(ex.true_bias, 3)}</td><td>${sign(ex.recovered_bias, 3)}</td></tr></tbody>`;
+  $("extract-budget").textContent = `Largest error ${ex.max_error.toExponential(0)}. A budget of one batch stops the next call ("${ex.budget_message}") but not what the first one revealed. Chosen rows are not needed: least squares over ordinary patient scores gives the same weights. HE protects the patients here, not a linear model's weights.`;
+
+  /* Footer */
+  const env = D.results_environment, rec = D.recorded;
+  $("foot").innerHTML = `<span>Synthetic data only. No real patients. Recorded with <span class="mono">python -m demo.record</span> on ${esc(rec.label)}, OpenFHE ${esc(String(rec.openfhe).split(".").slice(0, 3).join("."))}, TenSEAL ${esc(rec.tenseal)}. Scenario B census timings: ${esc(env.label)}.</span><span>Scenario A: threshold CKKS, ring 16384, 128-bit security. Scenario B: CKKS in TenSEAL with a cubic sigmoid.</span>`;
+
+  /* ---------- Present mode and keyboard stepping ---------- */
+  const presentBtn = $("present");
+  let fsByUs = false;
+  function setPresent(on) {
+    document.documentElement.classList.toggle("present", on);
+    presentBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    presentBtn.textContent = on ? "Exit presenting" : "Present";
+    if (on) {
+      window.scrollTo(0, 0);
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().then(() => { fsByUs = true; }, () => {});
+      }
+    } else if (fsByUs && document.fullscreenElement) {
+      fsByUs = false;
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+  presentBtn.addEventListener("click", () => setPresent(!document.documentElement.classList.contains("present")));
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && fsByUs) { fsByUs = false; setPresent(false); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    const presenting = document.documentElement.classList.contains("present");
+    if (e.key === "Escape") { if (presenting && !document.fullscreenElement) setPresent(false); return; }
+    const fwd = e.key === "ArrowRight" || e.key === "PageDown";
+    const bwd = e.key === "ArrowLeft" || e.key === "PageUp";
+    if (!fwd && !bwd) return;
+    const s = activeStage();
+    if (!s) return;
+    if (!presenting) {
+      const r = s.root.getBoundingClientRect();
+      if (!(r.top < innerHeight * 0.65 && r.bottom > innerHeight * 0.35)) return;
+    }
+    e.preventDefault();
+    if (fwd) s.next(); else s.back();
+  });
+})();
+</script>
+</body>
+</html>
