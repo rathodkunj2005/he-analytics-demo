@@ -267,6 +267,7 @@ html.present .step .what { font-size: 1rem; }
         <a href="#pooled" id="tab-pooled"><span class="tag">A</span>Five hospitals pool a study</a>
         <a href="#scoring" id="tab-scoring"><span class="tag">B</span>A vendor scores patients</a>
       </nav>
+      <button class="ghost present-btn" id="tour" type="button" aria-pressed="false" title="Plays this scenario's walkthrough on a timer, for narrating over a recording.">Start Scenario A</button>
       <button class="ghost present-btn" id="present" type="button" aria-pressed="false" title="Hide the detail panels and enlarge the walkthrough. Esc exits.">Present</button>
     </div>
   </div>
@@ -1205,6 +1206,54 @@ html.present .step .what { font-size: 1rem; }
       document.exitFullscreen().catch(() => {});
     }
   }
+
+  /* ---------- Narrated tour: one Start button per scenario, timed to the spoken script ---------- */
+  const tourBtn = $("tour");
+  const tourSpeed = +(new URLSearchParams(location.search).get("tourspeed") || 1);
+  let tourId = 0;
+  const tourLabel = () => { tourBtn.textContent = location.hash === "#scoring" ? "Start Scenario B" : "Start Scenario A"; tourBtn.setAttribute("aria-pressed", "false"); };
+  const glide = (id) => { const e = $(id); if (e) window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 16, behavior: "smooth" }); };
+  const pickQuery = (test) => { const q = all.find(test); if (!q) return; select(q, false); stageA.stop(); stageA.draw(0); };
+  const TOURS = {
+    A: [
+      [0, () => { pickQuery((q) => q.query === "CORR(x, y)" && !q.refusal); window.scrollTo({ top: 0, behavior: "smooth" }); }],
+      [14, () => glide("why-pool")],
+      [46, () => { pickQuery((q) => q.query === "CORR(x, y)" && !q.refusal); glide("a-stage"); }],
+      [52, () => stageA.next()], [61, () => stageA.next()], [70, () => stageA.next()],
+      [79, () => stageA.next()], [88, () => stageA.next()], [97, () => stageA.next()],
+      [108, () => { pickQuery((q) => q.id === "small-group"); glide("a-stage"); }],
+      [113, () => stageA.next()], [119, () => stageA.next()], [125, () => stageA.next()],
+      [131, () => stageA.next()], [137, () => stageA.next()], [143, () => stageA.next()],
+    ],
+    B: [
+      [0, () => { window.scrollTo({ top: 0, behavior: "smooth" }); stageB.stop(); stageB.draw(0); }],
+      [10, () => { const b = document.querySelector('#b-census .chip[data-n="8192"]'); if (b) b.click(); stageB.stop(); stageB.draw(0); glide("b-stage"); }],
+      [17, () => stageB.next()], [29, () => stageB.next()], [41, () => stageB.next()],
+      [53, () => stageB.next()], [65, () => stageB.next()],
+      [78, () => glide("b-vendor")],
+      [94, () => glide("alerts")],
+      [116, () => glide("extract")],
+    ],
+  };
+  async function runTour(which) {
+    const id = ++tourId, t0 = performance.now();
+    tourBtn.textContent = "Stop"; tourBtn.setAttribute("aria-pressed", "true");
+    for (const [at, act] of TOURS[which]) {
+      const wait = (at * 1000) / tourSpeed - (performance.now() - t0);
+      if (wait > 0) await sleep(wait);
+      if (id !== tourId) return;
+      act();
+    }
+    await sleep(Math.max(0, (150 * 1000) / tourSpeed - (performance.now() - t0)));
+    if (id === tourId) tourLabel();
+  }
+  tourBtn.addEventListener("click", () => {
+    if (tourBtn.getAttribute("aria-pressed") === "true") { tourId += 1; stages.forEach((s) => s.stop()); tourLabel(); return; }
+    runTour(location.hash === "#scoring" ? "B" : "A");
+  });
+  window.addEventListener("hashchange", () => { tourId += 1; tourLabel(); });
+  tourLabel();
+
   presentBtn.addEventListener("click", () => setPresent(!document.documentElement.classList.contains("present")));
   document.addEventListener("fullscreenchange", () => {
     if (!document.fullscreenElement && fsByUs) { fsByUs = false; setPresent(false); }
